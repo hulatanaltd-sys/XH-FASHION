@@ -1,0 +1,97 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Admin check: supports custom claim `admin == true`,
+    // `admins/{uid}` document with active != false,
+    // or replace "YOUR_ADMIN_EMAIL" below if you prefer email matching.
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.admin == true ||
+        (
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active != false
+        )
+        // Optional email check (uncomment and replace with your admin email):
+        // || (request.auth.token.email_verified == true && request.auth.token.email == 'your-admin@example.com')
+      );
+    }
+
+    function isValidBdPhone(phone) {
+      return phone is string && phone.matches('^01[3-9][0-9]{8}$');
+    }
+
+    function isValidEmailOptional(email) {
+      return !('email' in request.resource.data)
+        || request.resource.data.email == ''
+        || (email is string && email.size() <= 160 && email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$'));
+    }
+
+    // Public catalog: everyone reads, only admin writes
+    match /products/{productId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Storefront settings: everyone reads, only admin writes
+    match /settings/{settingId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Orders: anyone can create a validated Pending order; only admin can read/update/delete
+    match /orders/{orderId} {
+      allow create: if
+        request.resource.data.customerName is string &&
+        request.resource.data.customerName.size() >= 2 &&
+        request.resource.data.customerName.size() <= 120 &&
+        isValidBdPhone(request.resource.data.phone) &&
+        request.resource.data.address is string &&
+        request.resource.data.address.size() >= 6 &&
+        request.resource.data.address.size() <= 400 &&
+        isValidEmailOptional(request.resource.data.email) &&
+        request.resource.data.deliveryArea in ['dhaka', 'outside'] &&
+        request.resource.data.paymentMethod in ['cod', 'dbbl'] &&
+        (
+          request.resource.data.paymentMethod == 'cod' ||
+          (request.resource.data.transactionId is string &&
+           request.resource.data.transactionId.size() >= 4 &&
+           request.resource.data.transactionId.size() <= 100)
+        ) &&
+        request.resource.data.items is list &&
+        request.resource.data.items.size() >= 1 &&
+        request.resource.data.items.size() <= 50 &&
+        request.resource.data.subtotal is number &&
+        request.resource.data.subtotal >= 0 &&
+        request.resource.data.deliveryCharge is number &&
+        request.resource.data.deliveryCharge >= 0 &&
+        request.resource.data.total is number &&
+        request.resource.data.total >= 0 &&
+        request.resource.data.status == 'Pending' &&
+        request.resource.data.createdAt is number;
+
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Admins registry: users may read only their own doc to check role; managed strictly via Console
+    match /admins/{uid} {
+      allow get: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    // Deny everything else by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

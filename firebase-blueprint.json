@@ -1,0 +1,100 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Fashion catalog product document",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 80 },
+        "price": { "type": "number" },
+        "oldPrice": { "type": "number" },
+        "discountPercent": { "type": "number" },
+        "description": { "type": "string", "maxLength": 3000 },
+        "images": { "type": "array", "items": { "type": "string" } },
+        "sizes": { "type": "array", "items": { "type": "string" } },
+        "colors": { "type": "array", "items": { "type": "object" } },
+        "stock": { "type": "number" },
+        "featured": { "type": "boolean" },
+        "newArrival": { "type": "boolean" },
+        "onSale": { "type": "boolean" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["name", "price", "stock", "createdAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Storefront product category",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 80 },
+        "nameBn": { "type": "string", "maxLength": 80 },
+        "slug": { "type": "string", "maxLength": 80 },
+        "imageUrl": { "type": "string" },
+        "order": { "type": "number" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["name", "slug"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order placed via Cash on Delivery or Dutch-Bangla Bank",
+      "type": "object",
+      "properties": {
+        "orderCode": { "type": "string" },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "pattern": "^01[3-9][0-9]{8}$" },
+        "address": { "type": "string", "maxLength": 400 },
+        "email": { "type": "string", "maxLength": 160 },
+        "note": { "type": "string", "maxLength": 300 },
+        "deliveryArea": { "type": "string", "enum": ["dhaka", "outside"] },
+        "paymentMethod": { "type": "string", "enum": ["cod", "dbbl"] },
+        "transactionId": { "type": "string", "maxLength": 100 },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "deliveryCharge": { "type": "number" },
+        "total": { "type": "number" },
+        "status": { "type": "string", "enum": ["Pending", "Processing", "Shipped", "Delivered", "Cancelled"] },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["customerName", "phone", "address", "deliveryArea", "paymentMethod", "items", "subtotal", "deliveryCharge", "total", "status", "createdAt"]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Editable storefront configuration at settings/store",
+      "type": "object",
+      "properties": {
+        "deliveryChargeInsideDhaka": { "type": "number" },
+        "deliveryChargeOutsideDhaka": { "type": "number" },
+        "freeDeliveryThreshold": { "type": "number" },
+        "dbblAccountNumber": { "type": "string" },
+        "dbblAccountName": { "type": "string" },
+        "dbblBranchName": { "type": "string" },
+        "heroBannerUrl": { "type": "string" },
+        "heroHeadline": { "type": "string" },
+        "heroHeadlineBn": { "type": "string" },
+        "heroSubheadline": { "type": "string" },
+        "heroSubheadlineBn": { "type": "string" },
+        "promoBannerUrl": { "type": "string" },
+        "promoTitle": { "type": "string" },
+        "promoTitleBn": { "type": "string" },
+        "promoSubtitle": { "type": "string" },
+        "promoSubtitleBn": { "type": "string" },
+        "contactPhone": { "type": "string" },
+        "contactEmail": { "type": "string" },
+        "contactAddress": { "type": "string" },
+        "facebookUrl": { "type": "string" },
+        "whatsappNumber": { "type": "string" }
+      }
+    }
+  },
+  "firestore": {
+    "/products/{productId}": { "schema": "#/entities/Product", "description": "Catalog products" },
+    "/categories/{categoryId}": { "schema": "#/entities/Category", "description": "Product categories" },
+    "/orders/{orderId}": { "schema": "#/entities/Order", "description": "Customer orders" },
+    "/settings/{settingId}": { "schema": "#/entities/StoreSettings", "description": "Store settings (store)" },
+    "/admins/{uid}": { "description": "Authorized admin user documents (active: true)" }
+  }
+}

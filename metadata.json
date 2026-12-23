@@ -1,0 +1,6 @@
+{
+  "name": "XH Fashion",
+  "description": "Modern online fashion boutique for Bangladesh with Cash on Delivery and Dutch-Bangla Bank payments, Bangla/English toggle, and real-time Firebase admin panel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
