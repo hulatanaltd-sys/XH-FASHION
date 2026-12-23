@@ -5,12 +5,23 @@ import {
   DEFAULT_THEME_CONFIG,
   STARTER_PRODUCTS,
 } from './starterData';
+import heroBannerImg from '../assets/images/xh_hero_banner_1798037636784.webp';
+import promoBannerImg from '../assets/images/xh_promo_banner_1798037636997.webp';
+import editorialCraftImg from '../assets/images/xh_editorial_craft_1798037638849.webp';
+import fabricFallbackImg from '../assets/images/xh_brand_fabric_fallback_1798037638399.webp';
 
 export const BRAND_ASSETS = {
-  heroBanner: '/src/assets/images/xh_hero_banner_1798037636784.jpg',
-  promoBanner: '/src/assets/images/xh_promo_banner_1798037636997.jpg',
-  editorialCraft: '/src/assets/images/xh_editorial_craft_1798037638849.jpg',
-  fabricFallback: '/src/assets/images/xh_brand_fabric_fallback_1798037638399.jpg',
+  heroBanner: heroBannerImg,
+  promoBanner: promoBannerImg,
+  editorialCraft: editorialCraftImg,
+  fabricFallback: fabricFallbackImg,
+};
+
+export const LEGACY_BRAND_IMAGE_MAP: Record<string, string> = {
+  '/src/assets/images/xh_hero_banner_1798037636784.jpg': heroBannerImg,
+  '/src/assets/images/xh_promo_banner_1798037636997.jpg': promoBannerImg,
+  '/src/assets/images/xh_editorial_craft_1798037638849.jpg': editorialCraftImg,
+  '/src/assets/images/xh_brand_fabric_fallback_1798037638399.jpg': fabricFallbackImg,
 };
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {

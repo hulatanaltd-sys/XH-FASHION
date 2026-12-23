@@ -39,6 +39,8 @@ export const SafeImage: React.FC<SafeImageProps> = ({
       src={effectiveSrc}
       alt={alt}
       loading={loading}
+      decoding="async"
+      fetchPriority={loading === 'eager' ? 'high' : 'auto'}
       referrerPolicy="no-referrer"
       onError={() => {
         if (!failed && src) setFailed(true);

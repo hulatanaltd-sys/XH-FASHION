@@ -1,12 +1,27 @@
 import { Category, DeliveryZone, NavMenuItem, Product, ThemeConfig } from '../types';
+import blushThreePieceImg from '../assets/images/prod_blush_threepiece_1798038151593.webp';
+import roseSareeImg from '../assets/images/prod_rose_saree_1798038151067.webp';
+import ivoryKurtiImg from '../assets/images/prod_ivory_kurti_1798038153030.webp';
+import maroonFestiveImg from '../assets/images/prod_maroon_festive_1798038152938.webp';
+import sageCoordImg from '../assets/images/prod_sage_coord_1798038154429.webp';
+import pinkKaftanImg from '../assets/images/prod_pink_kaftan_1798038153376.webp';
 
 export const PRODUCT_IMAGES = {
-  blushThreePiece: '/src/assets/images/prod_blush_threepiece_1798038151593.jpg',
-  roseSaree: '/src/assets/images/prod_rose_saree_1798038151067.jpg',
-  ivoryKurti: '/src/assets/images/prod_ivory_kurti_1798038153030.jpg',
-  maroonFestive: '/src/assets/images/prod_maroon_festive_1798038152938.jpg',
-  sageCoord: '/src/assets/images/prod_sage_coord_1798038154429.jpg',
-  pinkKaftan: '/src/assets/images/prod_pink_kaftan_1798038153376.jpg',
+  blushThreePiece: blushThreePieceImg,
+  roseSaree: roseSareeImg,
+  ivoryKurti: ivoryKurtiImg,
+  maroonFestive: maroonFestiveImg,
+  sageCoord: sageCoordImg,
+  pinkKaftan: pinkKaftanImg,
+};
+
+export const LEGACY_PRODUCT_IMAGE_MAP: Record<string, string> = {
+  '/src/assets/images/prod_blush_threepiece_1798038151593.jpg': blushThreePieceImg,
+  '/src/assets/images/prod_rose_saree_1798038151067.jpg': roseSareeImg,
+  '/src/assets/images/prod_ivory_kurti_1798038153030.jpg': ivoryKurtiImg,
+  '/src/assets/images/prod_maroon_festive_1798038152938.jpg': maroonFestiveImg,
+  '/src/assets/images/prod_sage_coord_1798038154429.jpg': sageCoordImg,
+  '/src/assets/images/prod_pink_kaftan_1798038153376.jpg': pinkKaftanImg,
 };
 
 export const DEFAULT_NAV_MENU: NavMenuItem[] = [

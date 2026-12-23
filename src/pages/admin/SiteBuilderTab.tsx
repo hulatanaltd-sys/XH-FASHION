@@ -109,6 +109,17 @@ const ANIMATION_OPTIONS: {
 
 export const SiteBuilderTab: React.FC = () => {
   const { settings, saveSettings, showToast } = useStore();
+
+  useEffect(() => {
+    const id = 'xh-builder-preview-fonts';
+    if (document.getElementById(id)) return;
+    const link = document.createElement('link');
+    link.id = id;
+    link.rel = 'stylesheet';
+    link.href =
+      'https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;600;700&family=Baloo+Da+2:wght@400;600;700&family=DM+Sans:wght@400;600;700&family=Fraunces:wght@600;700&family=Hind+Siliguri:wght@400;600;700&family=Manrope:wght@400;600;700&family=Mina:wght@400;700&family=Outfit:wght@500;600;700&family=Playfair+Display:wght@600;700&family=Tiro+Bangla:ital@0;1&display=swap';
+    document.head.appendChild(link);
+  }, []);
   const [navMenu, setNavMenu] = useState<NavMenuItem[]>(
     settings.navMenu?.length ? settings.navMenu : DEFAULT_NAV_MENU
   );

@@ -1,24 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import {
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  limit,
-  orderBy,
-  query,
-  setDoc,
-  updateDoc,
-} from 'firebase/firestore';
-import { db } from '../firebase';
-import { DEFAULT_STORE_SETTINGS } from '../lib/constants';
+import { DEFAULT_STORE_SETTINGS, LEGACY_BRAND_IMAGE_MAP } from '../lib/constants';
 import {
   BANGLA_FONT_OPTIONS,
   DEFAULT_DELIVERY_ZONES,
   DEFAULT_NAV_MENU,
   DEFAULT_THEME_CONFIG,
   FONT_PAIRINGS,
+  LEGACY_PRODUCT_IMAGE_MAP,
   STARTER_CATEGORIES,
   STARTER_PRODUCTS,
 } from '../lib/starterData';
@@ -165,24 +153,78 @@ function mergeSettings(raw?: Partial<StoreSettings> | null): StoreSettings {
   };
 }
 
+let cloudPromise: Promise<{
+  db: typeof import('../firebase').db;
+  fs: typeof import('firebase/firestore');
+}> | null = null;
+
+function getCloud() {
+  if (!cloudPromise) {
+    cloudPromise = Promise.all([import('../firebase'), import('firebase/firestore')]).then(
+      ([fb, fs]) => ({ db: fb.db, fs })
+    );
+  }
+  return cloudPromise;
+}
+
+function upgradeImageUrl(url?: string): string {
+  if (!url) return '';
+  return LEGACY_PRODUCT_IMAGE_MAP[url] || LEGACY_BRAND_IMAGE_MAP[url] || url;
+}
+
+const FONT_URL_MAP: Record<string, string> = {
+  'playfair-dm': 'Playfair+Display:wght@600;700&family=DM+Sans:wght@400;500;600;700',
+  'outfit-manrope': 'Outfit:wght@500;600;700&family=Manrope:wght@400;500;600;700',
+  'fraunces-jakarta': 'Fraunces:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700',
+  'hind-siliguri': 'Hind+Siliguri:wght@400;500;600;700',
+  'tiro-bangla': 'Tiro+Bangla:ital@0;1',
+  'anek-bangla': 'Anek+Bangla:wght@400;500;600;700',
+  'baloo-da-2': 'Baloo+Da+2:wght@400;500;600;700',
+  mina: 'Mina:wght@400;700',
+};
+
+function ensureGoogleFontLoaded(id: string) {
+  const family = FONT_URL_MAP[id];
+  if (!family || typeof document === 'undefined') return;
+  const linkId = `xh-font-${id}`;
+  if (document.getElementById(linkId)) return;
+  const link = document.createElement('link');
+  link.id = linkId;
+  link.rel = 'stylesheet';
+  link.href = `https://fonts.googleapis.com/css2?family=${family}&display=swap`;
+  document.head.appendChild(link);
+}
+
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [products, setProducts] = useState<Product[]>(() => {
     const saved = readStorage<Product[] | null>(PRODUCTS_KEY, null);
-    if (Array.isArray(saved)) return saved;
+    if (Array.isArray(saved)) {
+      return saved.map((p) => ({
+        ...p,
+        images: Array.isArray(p.images) ? p.images.map(upgradeImageUrl) : [],
+      }));
+    }
     writeStorage(PRODUCTS_KEY, STARTER_PRODUCTS);
     return STARTER_PRODUCTS;
   });
 
   const [categories, setCategories] = useState<Category[]>(() => {
     const saved = readStorage<Category[] | null>(CATEGORIES_KEY, null);
-    if (Array.isArray(saved)) return saved;
+    if (Array.isArray(saved)) {
+      return saved.map((c) => ({ ...c, imageUrl: upgradeImageUrl(c.imageUrl) }));
+    }
     writeStorage(CATEGORIES_KEY, STARTER_CATEGORIES);
     return STARTER_CATEGORIES;
   });
 
-  const [settings, setSettings] = useState<StoreSettings>(() =>
-    mergeSettings(readStorage<Partial<StoreSettings> | null>(SETTINGS_KEY, null))
-  );
+  const [settings, setSettings] = useState<StoreSettings>(() => {
+    const merged = mergeSettings(readStorage<Partial<StoreSettings> | null>(SETTINGS_KEY, null));
+    return {
+      ...merged,
+      heroBannerUrl: upgradeImageUrl(merged.heroBannerUrl),
+      promoBannerUrl: upgradeImageUrl(merged.promoBannerUrl),
+    };
+  });
 
   const [orders, setOrders] = useState<Order[]>(() => readStorage<Order[]>(ORDERS_KEY, []));
   const [customers, setCustomers] = useState<CustomerAccount[]>(() =>
@@ -282,6 +324,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const pair = FONT_PAIRINGS.find((p) => p.id === t.fontPairId) || FONT_PAIRINGS[0];
     const bnFont =
       BANGLA_FONT_OPTIONS.find((f) => f.id === t.banglaFontId) || BANGLA_FONT_OPTIONS[0];
+    ensureGoogleFontLoaded(pair.id);
+    ensureGoogleFontLoaded(bnFont.id);
     root.style.setProperty('--font-bangla', bnFont.family);
     root.style.setProperty(
       '--font-display',
@@ -339,10 +383,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       });
 
     try {
+      const { db, fs } = await withTimeout(getCloud(), 3500);
       const [productsRes, categoriesRes, settingsRes] = await Promise.allSettled([
-        withTimeout(getDocs(query(collection(db, 'products'), orderBy('createdAt', 'desc'), limit(120)))),
-        withTimeout(getDocs(query(collection(db, 'categories'), orderBy('order', 'asc'), limit(50)))),
-        withTimeout(getDoc(doc(db, 'settings', 'store'))),
+        withTimeout(
+          fs.getDocs(
+            fs.query(fs.collection(db, 'products'), fs.orderBy('createdAt', 'desc'), fs.limit(120))
+          )
+        ),
+        withTimeout(
+          fs.getDocs(
+            fs.query(fs.collection(db, 'categories'), fs.orderBy('order', 'asc'), fs.limit(50))
+          )
+        ),
+        withTimeout(fs.getDoc(fs.doc(db, 'settings', 'store'))),
       ]);
 
       let anyOk = false;
@@ -413,7 +466,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   useEffect(() => {
-    refreshCatalog();
+    const timer = window.setTimeout(() => {
+      void refreshCatalog();
+    }, 450);
+    return () => window.clearTimeout(timer);
   }, [refreshCatalog]);
 
   // Admin PIN lock / unlock
@@ -464,7 +520,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         writeStorage(PRODUCTS_KEY, next);
         return next;
       });
-      void setDoc(doc(db, 'products', id), record, { merge: true }).catch(() => {});
+      void getCloud()
+        .then(({ db, fs }) => fs.setDoc(fs.doc(db, 'products', id), record, { merge: true }))
+        .catch(() => {});
       return record;
     },
     []
@@ -498,7 +556,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       writeStorage(SETTINGS_KEY, next);
       return next;
     });
-    void deleteDoc(doc(db, 'products', id)).catch(() => {});
+    void getCloud()
+      .then(({ db, fs }) => fs.deleteDoc(fs.doc(db, 'products', id)))
+      .catch(() => {});
   }, []);
 
   const saveCategory = useCallback(
@@ -513,7 +573,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         writeStorage(CATEGORIES_KEY, next);
         return next;
       });
-      void setDoc(doc(db, 'categories', id), record, { merge: true }).catch(() => {});
+      void getCloud()
+        .then(({ db, fs }) => fs.setDoc(fs.doc(db, 'categories', id), record, { merge: true }))
+        .catch(() => {});
       return record;
     },
     []
@@ -525,7 +587,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       writeStorage(CATEGORIES_KEY, next);
       return next;
     });
-    void deleteDoc(doc(db, 'categories', id)).catch(() => {});
+    void getCloud()
+      .then(({ db, fs }) => fs.deleteDoc(fs.doc(db, 'categories', id)))
+      .catch(() => {});
   }, []);
 
   const saveSettings = useCallback(async (partial: Partial<StoreSettings>) => {
@@ -547,9 +611,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return updated;
     });
     if (updated) {
-      void setDoc(doc(db, 'settings', 'store'), { ...updated, updatedAt: Date.now() }, { merge: true }).catch(
-        () => {}
-      );
+      void getCloud()
+        .then(({ db, fs }) =>
+          fs.setDoc(fs.doc(db, 'settings', 'store'), { ...updated, updatedAt: Date.now() }, { merge: true })
+        )
+        .catch(() => {});
     }
   }, []);
 
@@ -576,7 +642,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return next;
     });
 
-    void setDoc(doc(db, 'orders', id), record).catch(() => {});
+    void getCloud()
+      .then(({ db, fs }) => fs.setDoc(fs.doc(db, 'orders', id), record))
+      .catch(() => {});
     return record;
   }, []);
 
@@ -587,7 +655,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       writeStorage(ORDERS_KEY, next);
       return next;
     });
-    void updateDoc(doc(db, 'orders', orderId), { status, updatedAt }).catch(() => {});
+    void getCloud()
+      .then(({ db, fs }) => fs.updateDoc(fs.doc(db, 'orders', orderId), { status, updatedAt }))
+      .catch(() => {});
   }, []);
 
   const deleteOrder = useCallback(async (orderId: string) => {
@@ -596,7 +666,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       writeStorage(ORDERS_KEY, next);
       return next;
     });
-    void deleteDoc(doc(db, 'orders', orderId)).catch(() => {});
+    void getCloud()
+      .then(({ db, fs }) => fs.deleteDoc(fs.doc(db, 'orders', orderId)))
+      .catch(() => {});
   }, []);
 
   // Customer Accounts
@@ -629,13 +701,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         passwordHash,
         createdAt: Date.now(),
       };
-      setCustomers((prev) => [account, ...prev]);
+      setCustomers((prev) => {
+        const next = [account, ...prev];
+        writeStorage(CUSTOMERS_KEY, next);
+        return next;
+      });
       setCurrentCustomerId(id);
-      try {
-        await setDoc(doc(db, 'customers', id), account);
-      } catch {
-        // ignore offline
-      }
+      void getCloud()
+        .then(({ db, fs }) => fs.setDoc(fs.doc(db, 'customers', id), account))
+        .catch(() => {});
       return { ok: true };
     },
     [customers]
